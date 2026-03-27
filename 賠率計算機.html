@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>賽馬過關計算機 - 混合過關版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f0f2f5;
+        }
+        .input-card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            transition: transform 0.2s;
+        }
+        .leg-active {
+            border-left: 6px solid #059669;
+        }
+        .btn-calculate {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+        }
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-gray-900 flex items-center justify-center gap-3">
+                <span class="text-green-600">🐎</span> 賽馬混合過關計算機
+            </h1>
+            <p class="text-gray-500 mt-3 text-lg">支持「獨贏/位置」混合過關計算 (例如 3x7 為 26 注)</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left: Settings & Legs -->
+            <div class="lg:col-span-8 space-y-6">
+                
+                <!-- Base Config -->
+                <section class="input-card p-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">每注本金 ($)</label>
+                            <input type="number" id="base_stake" value="10" min="1" class="w-full px-4 py-3 border-2 border-gray-100 rounded-xl focus:border-green-500 outline-none text-lg font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">過關關數 (2-6)</label>
+                            <select id="num_legs" class="w-full px-4 py-3 border-2 border-gray-100 rounded-xl focus:border-green-500 outline-none text-lg bg-white">
+                                <option value="2">2 關</option>
+                                <option value="3" selected>3 關</option>
+                                <option value="4">4 關</option>
+                                <option value="5">5 關</option>
+                                <option value="6">6 關</option>
+                            </select>
+                        </div>
+                        <div class="flex flex-col justify-end">
+                            <label class="relative inline-flex items-center cursor-pointer p-2 bg-gray-50 rounded-xl border border-gray-200">
+                                <input type="checkbox" id="is_mixed_wp" class="sr-only peer" checked>
+                                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[10px] after:left-[10px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
+                                <span class="ml-3 text-sm font-bold text-gray-800">WP 混合過關</span>
+                            </label>
+                        </div>
+                    </div>
+                    <p class="mt-4 text-sm text-gray-500">
+                        請輸入 HKJC 公布的獨贏／位置派彩金額（每 HK$10），系統會按你的每注本金按比例換算。
+                    </p>
+                </section>
+
+                <!-- Dynamic Legs -->
+                <div id="legs_container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- JS will render legs here -->
+                </div>
+            </div>
+
+            <!-- Right: Results -->
+            <div class="lg:col-span-4">
+                <div class="input-card p-6 sticky top-8 border-t-8 border-green-600">
+                    <h2 class="text-2xl font-bold mb-6 text-gray-800">計算摘要</h2>
+                    
+                    <div class="mb-6">
+                        <label class="block text-sm font-bold text-gray-600 mb-2">選擇過關方式</label>
+                        <select id="formula_select" class="w-full px-4 py-3 border-2 border-green-100 rounded-xl bg-green-50 focus:ring-2 focus:ring-green-500 outline-none font-bold text-green-800 text-lg">
+                            <!-- Formula options -->
+                        </select>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center py-2 border-b border-gray-50">
+                            <span class="text-gray-500">總注數</span>
+                            <span id="res_total_bets" class="font-bold text-xl text-gray-800">--</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 border-b border-gray-50">
+                            <span class="text-gray-500">總投註額</span>
+                            <span id="res_total_cost" class="font-bold text-xl text-blue-600">--</span>
+                        </div>
+                        <div class="bg-green-50 p-4 rounded-2xl mt-4">
+                            <div class="text-sm text-green-700 font-bold mb-1">預計總派彩</div>
+                            <div id="res_total_payout" class="text-3xl font-black text-green-600">$ 0.0</div>
+                        </div>
+                        <div class="flex justify-between items-center px-2">
+                            <span class="text-sm font-bold text-gray-400 uppercase">淨利潤</span>
+                            <span id="res_net_profit" class="font-bold text-xl text-gray-700">--</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 space-y-3">
+                        <button id="reset_btn" class="w-full py-3 bg-gray-100 text-gray-600 rounded-xl font-bold hover:bg-gray-200 transition-colors">
+                            清空重設
+                        </button>
+                    </div>
+
+                    <div class="mt-6 p-4 bg-yellow-50 rounded-lg border border-yellow-100">
+                        <p class="text-xs text-yellow-800 leading-relaxed">
+                            <strong>混合過關說明：</strong><br>
+                            勾選 WP 混合過關後，系統會計算所有可能的獨贏及位置組合路徑。
+                            例如 2 關過關會產生：WW, WP, PW, PP 共 4 注。
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const FORMULAS = {
+            2: [{ id: "2x1", name: "2 關 1 (1組合)", levels: [2] }, { id: "2x3", name: "2 關 3 (3組合)", levels: [1, 2] }],
+            3: [{ id: "3x1", name: "3 關 1 (1組合)", levels: [3] }, { id: "3x3", name: "3 關 3 (3組合)", levels: [2] }, { id: "3x4", name: "3 關 4 (4組合)", levels: [2, 3] }, { id: "3x7", name: "3 關 7 (7組合)", levels: [1, 2, 3] }],
+            4: [{ id: "4x1", name: "4 關 1 (1組合)", levels: [4] }, { id: "4x4", name: "4 關 4 (4組合)", levels: [3] }, { id: "4x5", name: "4 關 5 (5組合)", levels: [3, 4] }, { id: "4x6", name: "4 關 6 (6組合)", levels: [2] }, { id: "4x11", name: "4 關 11 (11組合)", levels: [2, 3, 4] }, { id: "4x15", name: "4 關 15 (15組合)", levels: [1, 2, 3, 4] }],
+            5: [{ id: "5x1", name: "5 關 1 (1組合)", levels: [5] }, { id: "5x5", name: "5 關 5 (5組合)", levels: [4] }, { id: "5x16", name: "5 關 16 (16組合)", levels: [3, 4, 5] }, { id: "5x26", name: "5 關 26 (26組合)", levels: [2, 3, 4, 5] }, { id: "5x31", name: "5 關 31 (31組合)", levels: [1, 2, 3, 4, 5] }],
+            6: [{ id: "6x1", name: "6 關 1 (1組合)", levels: [6] }, { id: "6x6", name: "6 關 6 (6組合)", levels: [5] }, { id: "6x22", name: "6 關 22 (22組合)", levels: [4, 5, 6] }, { id: "6x42", name: "6 關 42 (42組合)", levels: [3, 4, 5, 6] }, { id: "6x57", name: "6 關 57 (57組合)", levels: [2, 3, 4, 5, 6] }, { id: "6x63", name: "6 關 63 (63組合)", levels: [1, 2, 3, 4, 5, 6] }]
+        };
+        const HKJC_UNIT_BET = 10;
+
+        const legsContainer = document.getElementById('legs_container');
+        const numLegsSelect = document.getElementById('num_legs');
+        const formulaSelect = document.getElementById('formula_select');
+        const isMixedWP = document.getElementById('is_mixed_wp');
+        const baseStakeInput = document.getElementById('base_stake');
+
+        function init() {
+            renderLegs();
+            renderFormulas();
+            calculate();
+        }
+
+        function renderLegs() {
+            const count = parseInt(numLegsSelect.value);
+            legsContainer.innerHTML = '';
+            for (let i = 1; i <= count; i++) {
+                const div = document.createElement('div');
+                div.className = `input-card p-5 leg-active border-2 border-transparent hover:border-green-100`;
+                div.innerHTML = `
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="bg-green-100 text-green-700 font-bold px-3 py-1 rounded-full text-sm">第 ${i} 關</span>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-400 mb-1">獨贏派彩 (WIN / 每 $10)</label>
+                            <input type="number" step="0.01" min="0.01" data-leg="${i}" data-type="win" class="leg-input w-full px-3 py-2 bg-gray-50 border rounded-lg focus:ring-2 focus:ring-green-400 outline-none font-mono text-lg" placeholder="例如 36.0">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-400 mb-1">位置派彩 (PLACE / 每 $10)</label>
+                            <input type="number" step="0.01" min="0.01" data-leg="${i}" data-type="place" class="leg-input w-full px-3 py-2 bg-gray-50 border rounded-lg focus:ring-2 focus:ring-green-400 outline-none font-mono text-lg" placeholder="例如 18.5">
+                        </div>
+                    </div>
+                `;
+                legsContainer.appendChild(div);
+            }
+            document.querySelectorAll('.leg-input').forEach(el => el.addEventListener('input', calculate));
+        }
+
+        function renderFormulas() {
+            const count = parseInt(numLegsSelect.value);
+            const opts = FORMULAS[count];
+            formulaSelect.innerHTML = '';
+            opts.forEach(o => {
+                const el = document.createElement('option');
+                el.value = o.id;
+                el.textContent = o.name;
+                formulaSelect.appendChild(el);
+            });
+        }
+
+        function getCombinations(arr, k) {
+            let res = [];
+            function helper(start, combo) {
+                if (combo.length === k) { res.push([...combo]); return; }
+                for (let i = start; i < arr.length; i++) {
+                    combo.push(arr[i]);
+                    helper(i + 1, combo);
+                    combo.pop();
+                }
+            }
+            helper(0, []);
+            return res;
+        }
+
+        function parsePositiveNumber(value) {
+            const num = parseFloat(value);
+            return Number.isFinite(num) && num > 0 ? num : null;
+        }
+
+        function formatCurrency(value) {
+            return `$${value.toLocaleString(undefined, {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 2
+            })}`;
+        }
+
+        function updateSummary(totalBets, totalCost, totalPayout) {
+            document.getElementById('res_total_bets').textContent = totalBets;
+            document.getElementById('res_total_cost').textContent = formatCurrency(totalCost);
+            document.getElementById('res_total_payout').textContent = formatCurrency(totalPayout);
+            const profit = totalPayout - totalCost;
+            const profEl = document.getElementById('res_net_profit');
+            profEl.textContent = formatCurrency(profit);
+            profEl.className = `font-bold text-xl ${profit >= 0 ? 'text-green-600' : 'text-red-500'}`;
+        }
+
+        function calculate() {
+            const n = parseInt(numLegsSelect.value);
+            const stake = parsePositiveNumber(baseStakeInput.value);
+            const isWP = isMixedWP.checked;
+            const fId = formulaSelect.value;
+            const formula = FORMULAS[n].find(f => f.id === fId);
+
+            if (!formula || !stake) {
+                updateSummary(0, 0, 0);
+                return;
+            }
+
+            const winDividends = [];
+            const placeDividends = [];
+            for (let i = 1; i <= n; i++) {
+                winDividends.push(parsePositiveNumber(document.querySelector(`[data-leg="${i}"][data-type="win"]`).value));
+                placeDividends.push(parsePositiveNumber(document.querySelector(`[data-leg="${i}"][data-type="place"]`).value));
+            }
+
+            let totalPayout = 0;
+            let totalBets = 0;
+
+            formula.levels.forEach(level => {
+                const combos = getCombinations([...Array(n).keys()], level);
+                combos.forEach(indices => {
+                    // 如果是 WP 混合模式，每一組組合有 2^level 次方個注數
+                    const numPaths = isWP ? Math.pow(2, level) : 1;
+                    
+                    for (let p = 0; p < numPaths; p++) {
+                        let pathReturn = stake;
+                        let valid = true;
+                        
+                        for (let step = 0; step < level; step++) {
+                            const legIdx = indices[step];
+                            // 利用位運算遍覽所有 W/P 組合 (0=Win, 1=Place)
+                            const isPlace = isWP ? (p >> (level - 1 - step)) & 1 : false;
+                            const dividend = isPlace ? placeDividends[legIdx] : winDividends[legIdx];
+                            
+                            if (!dividend) {
+                                valid = false;
+                                break;
+                            }
+                            pathReturn *= dividend / HKJC_UNIT_BET;
+                        }
+                        
+                        if (valid) {
+                            totalPayout += pathReturn;
+                            totalBets += 1;
+                        }
+                    }
+                });
+            });
+
+            const cost = totalBets * stake;
+            updateSummary(totalBets, cost, totalPayout);
+        }
+
+        numLegsSelect.addEventListener('change', () => { renderLegs(); renderFormulas(); calculate(); });
+        formulaSelect.addEventListener('change', calculate);
+        isMixedWP.addEventListener('change', calculate);
+        baseStakeInput.addEventListener('input', calculate);
+        document.getElementById('reset_btn').addEventListener('click', () => {
+            document.querySelectorAll('.leg-input').forEach(i => i.value = '');
+            calculate();
+        });
+
+        init();
+    </script>
+</body>
+</html>
